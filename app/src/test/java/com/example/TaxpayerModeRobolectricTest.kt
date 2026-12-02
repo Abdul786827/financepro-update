@@ -67,6 +67,7 @@ class TaxpayerModeRobolectricTest {
     @After
     fun tearDown() {
         db.close()
+        FinanceDatabase.resetInstanceForTest()
     }
 
     @Test
@@ -449,6 +450,7 @@ class TaxpayerModeRobolectricTest {
                 }
             }
         }
+        composeTestRule.waitUntil(3000) { vm.userProfile.value != null }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("settings_list")
             .performScrollToNode(hasTestTag("taxpayer_mode_switch"))

@@ -15,8 +15,8 @@ object AppVersionConfig {
     /**
      * Remote update endpoint pointing to the hosted version.json file:
      * {
-     *   "latestVersionCode": 3,
-     *   "latestVersionName": "1.2.0",
+     *   "latestVersionCode": 4,
+     *   "latestVersionName": "1.2.1",
      *   "downloadUrl": "https://...",
      *   "changes": ["...", "..."]
      * }

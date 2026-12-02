@@ -11,9 +11,21 @@ data class ChangelogRelease(
 object AppChangelog {
     val releases: List<ChangelogRelease> = listOf(
         ChangelogRelease(
+            versionCode = 4,
+            versionName = "1.2.1",
+            releaseDate = "Current Release",
+            title = "Statement Layout & Scrolling Fix",
+            changes = listOf(
+                "Made the Statement 'Records Found' card compact (~100–130dp) with single-line In, Out, Transfer, and Udhaar stat boxes in a horizontally scrollable row so text never wraps vertically.",
+                "Placed Tax Mark, List View, and Excel Sheet chips in a compact horizontally scrollable bar.",
+                "Made Statement filters and summary scroll smoothly with the transaction list so records stay visible and scrollable even on 360dp screens and large font sizes.",
+                "Added bottom padding to the Statement list so the '+' button never covers the last record."
+            )
+        ),
+        ChangelogRelease(
             versionCode = 3,
             versionName = "1.2.0",
-            releaseDate = "Current Release",
+            releaseDate = "Previous Release",
             title = "Pakistan Taxpayer Mode & Return Readiness",
             changes = listOf(
                 "Added Pakistan Taxpayer Mode toggle in Settings with a dedicated biometric/password-protected Tax tab.",

@@ -87,8 +87,8 @@ fun DailyStatementTableView(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier
-                        .heightIn(max = 600.dp)
+                    modifier = Modifier.heightIn(max = 600.dp),
+                    contentPadding = PaddingValues(bottom = 96.dp)
                 ) {
                     items(transactions, key = { it.id }) { tx ->
                         val isUdhaarIncoming = tx.type == "UDHAAR" && (tx.description.contains("Taken", ignoreCase = true) || tx.description.contains("Repayment Received", ignoreCase = true))

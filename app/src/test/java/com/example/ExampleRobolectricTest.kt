@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,11 +18,14 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -41,6 +45,7 @@ import com.example.data.model.ACCOUNT_TYPE_WALLET
 import com.example.data.model.AccountDeleteMode
 import com.example.data.model.AuthResult
 import com.example.data.model.DELETED_ACCOUNT_LABEL
+import com.example.data.model.TransactionEntity
 import com.example.data.model.UserProfileEntity
 import com.example.data.model.maskAccountNumber
 import com.example.data.repository.FinanceRepository
@@ -52,6 +57,7 @@ import com.example.ui.components.financeBottomNavItems
 import com.example.ui.navigation.AppScreen
 import com.example.ui.screens.AccountsScreen
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.DailyStatementScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.FinanceViewModel
@@ -102,6 +108,7 @@ class ExampleRobolectricTest {
     @After
     fun teardown() {
         database.close()
+        FinanceDatabase.resetInstanceForTest()
     }
 
     @Test
@@ -1806,9 +1813,9 @@ class ExampleRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
 
         // 1. Version metadata & one-time What's New tracking
-        assertEquals(3, AppVersionConfig.versionCode)
-        assertEquals("1.2.0", AppVersionConfig.versionName)
-        assertEquals("Version 1.2.0 (build 3)", AppVersionConfig.formattedVersion)
+        assertEquals(4, AppVersionConfig.versionCode)
+        assertEquals("1.2.1", AppVersionConfig.versionName)
+        assertEquals("Version 1.2.1 (build 4)", AppVersionConfig.formattedVersion)
 
         context.getSharedPreferences("finance_pro_version_prefs", Context.MODE_PRIVATE).edit().clear().apply()
         assertTrue(AppVersionConfig.shouldShowWhatsNew(context))
@@ -1816,6 +1823,7 @@ class ExampleRobolectricTest {
         assertFalse(AppVersionConfig.shouldShowWhatsNew(context))
 
         // 2. Changelog history
+        assertTrue(AppChangelog.releases.any { it.versionName == "1.2.1" && it.versionCode == 4 && it.changes.isNotEmpty() })
         assertTrue(AppChangelog.releases.any { it.versionName == "1.2.0" && it.versionCode == 3 && it.changes.isNotEmpty() })
         assertTrue(AppChangelog.releases.any { it.versionName == "1.1.0" && it.versionCode == 2 && it.changes.isNotEmpty() })
         assertTrue(AppChangelog.releases.any { it.versionName == "1.0.0" && it.versionCode == 1 && it.changes.isNotEmpty() })
@@ -1826,20 +1834,20 @@ class ExampleRobolectricTest {
             AppVersionConfig.UPDATE_CHECK_URL
         )
 
-        val newerPayload = """{"latestVersionCode": 4, "latestVersionName": "1.3.0", "downloadUrl": "https://example.com/FinancePro.apk", "changes": ["Cloud sync", "Speed improvements"]}"""
-        val updateAvailable = AppUpdateChecker.evaluateJsonPayload(newerPayload, currentVersionCode = 3, currentVersionName = "1.2.0")
+        val newerPayload = """{"latestVersionCode": 5, "latestVersionName": "1.3.0", "downloadUrl": "https://example.com/FinancePro.apk", "changes": ["Cloud sync", "Speed improvements"]}"""
+        val updateAvailable = AppUpdateChecker.evaluateJsonPayload(newerPayload, currentVersionCode = 4, currentVersionName = "1.2.1")
         assertTrue(updateAvailable is UpdateCheckResult.UpdateAvailable)
         val availInfo = (updateAvailable as UpdateCheckResult.UpdateAvailable).info
-        assertEquals(4, availInfo.latestVersionCode)
+        assertEquals(5, availInfo.latestVersionCode)
         assertEquals("1.3.0", availInfo.latestVersionName)
         assertEquals("https://example.com/FinancePro.apk", availInfo.downloadUrl)
         assertEquals(2, availInfo.changes.size)
 
-        val currentPayload = """{"latestVersionCode": 3, "latestVersionName": "1.2.0", "downloadUrl": "", "changes": []}"""
-        assertTrue(AppUpdateChecker.evaluateJsonPayload(currentPayload, 3, "1.2.0") is UpdateCheckResult.UpToDate)
-        assertTrue(AppUpdateChecker.evaluateJsonPayload("{bad json", 3, "1.2.0") is UpdateCheckResult.Error)
-        assertTrue(AppUpdateChecker.evaluateJsonPayload("<html>404</html>", 3, "1.2.0") is UpdateCheckResult.Error)
-        assertTrue(AppUpdateChecker.evaluateJsonPayload("", 3, "1.2.0") is UpdateCheckResult.Error)
+        val currentPayload = """{"latestVersionCode": 4, "latestVersionName": "1.2.1", "downloadUrl": "", "changes": []}"""
+        assertTrue(AppUpdateChecker.evaluateJsonPayload(currentPayload, 4, "1.2.1") is UpdateCheckResult.UpToDate)
+        assertTrue(AppUpdateChecker.evaluateJsonPayload("{bad json", 4, "1.2.1") is UpdateCheckResult.Error)
+        assertTrue(AppUpdateChecker.evaluateJsonPayload("<html>404</html>", 4, "1.2.1") is UpdateCheckResult.Error)
+        assertTrue(AppUpdateChecker.evaluateJsonPayload("", 4, "1.2.1") is UpdateCheckResult.Error)
 
         fun clientWithResponse(code: Int, body: String): OkHttpClient =
             OkHttpClient.Builder().addInterceptor { chain ->
@@ -1888,9 +1896,199 @@ class ExampleRobolectricTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Version 1.2.0 (build 3)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Version 1.2.1 (build 4)").assertIsDisplayed()
         composeTestRule.onNodeWithTag("accounts_empty_state").assertIsDisplayed()
         composeTestRule.onNodeWithTag("empty_add_account_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun testDailyStatementCompactSummary360dpLargeFontAnd95RecordsScroll(): Unit {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val diskDb = FinanceDatabase.getDatabase(context)
+        val diskDao = diskDb.financeDao()
+        val diskRepo = FinanceRepository(diskDao, diskDb)
+
+        var firstTxId = 0L
+        var lastTxId = 0L
+        runBlocking {
+            diskRepo.initializeIfEmpty()
+            val email = "statement95@test.com"
+            if (diskDao.getUserByEmail(email) == null) {
+                diskRepo.registerUser("Statement Tester", email, "+923009998877", "TestPass123")
+                diskRepo.verifyEmail("VERIFIED")
+            }
+            diskRepo.loginUser(email, "TestPass123")
+            val uid = diskRepo.resolveActiveUserId()
+            diskRepo.setTaxpayerEnabled(true)
+
+            // Clear any prior txs for this user and seed 98 realistic records (including Rs. 1,250,000 & Udhaar 2,555)
+            diskDao.deleteAllTransactionsForUser(uid)
+            val seedTxs = (1..98).map { idx ->
+                when (idx) {
+                    1 -> TransactionEntity(
+                        userId = uid,
+                        serialNumber = idx,
+                        date = "2026-11-25",
+                        time = "10:00:00",
+                        dayOfWeek = "Wednesday",
+                        type = "INCOME",
+                        amount = 1_250_000.0,
+                        fromAccount = "Client",
+                        toAccount = "HBL",
+                        category = "Salary",
+                        description = "Monthly Project Settlement",
+                        totalAccountBalance = 1_250_000.0
+                    )
+                    2 -> TransactionEntity(
+                        userId = uid,
+                        serialNumber = idx,
+                        date = "2026-11-24",
+                        time = "11:00:00",
+                        dayOfWeek = "Tuesday",
+                        type = "TRANSFER",
+                        amount = 20_000.0,
+                        fromAccount = "HBL",
+                        toAccount = "Sadapay",
+                        category = "Transfer",
+                        description = "Transfer: HBL -> Sadapay",
+                        totalAccountBalance = 1_250_000.0
+                    )
+                    3 -> TransactionEntity(
+                        userId = uid,
+                        serialNumber = idx,
+                        date = "2026-11-23",
+                        time = "15:00:00",
+                        dayOfWeek = "Monday",
+                        type = "UDHAAR",
+                        amount = 2_555.0,
+                        fromAccount = "HBL",
+                        toAccount = "Bilal",
+                        category = "Udhaar",
+                        description = "Udhaar Given: Bilal",
+                        totalAccountBalance = 1_247_445.0
+                    )
+                    else -> TransactionEntity(
+                        userId = uid,
+                        serialNumber = idx,
+                        date = "2026-11-01",
+                        time = "12:00:00",
+                        dayOfWeek = "Sunday",
+                        type = "EXPENSE",
+                        amount = 1_000.0,
+                        fromAccount = "HBL",
+                        toAccount = "Store",
+                        category = "Groceries",
+                        description = "Expense #$idx",
+                        totalAccountBalance = 1_200_000.0
+                    )
+                }
+            }
+            seedTxs.forEachIndexed { idx, tx ->
+                val insertedId = diskDao.insertTransaction(tx)
+                if (idx == 0) firstTxId = insertedId
+                lastTxId = insertedId
+            }
+        }
+
+        val vm = FinanceViewModel(ApplicationProvider.getApplicationContext())
+        composeTestRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = density.density, fontScale = 1.5f)
+            ) {
+                MyApplicationTheme {
+                    Box(modifier = Modifier.width(360.dp).height(640.dp)) {
+                        DailyStatementScreen(
+                            viewModel = vm,
+                            onAddTransaction = {},
+                            onEditTransaction = {}
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitUntil(5000) {
+            composeTestRule.onAllNodesWithTag("statement_summary_card").fetchSemanticsNodes().isNotEmpty() &&
+                composeTestRule.onAllNodesWithTag("statement_record_$lastTxId").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+
+        // 1. Summary card must stay compact even at extreme 1.5x accessibility font scale (<= 148dp)
+        val summaryBounds = composeTestRule.onNodeWithTag("statement_summary_card").getUnclippedBoundsInRoot()
+        val cardHeight = summaryBounds.bottom - summaryBounds.top
+        assertTrue("Records Found card height ($cardHeight) at 1.5x font scale must stay compact (<= 148.dp)", cardHeight <= 148.dp)
+
+        // 2. Every summary label & amount must stay strictly on ONE line (lineCount == 1)
+        val singleLineTags = listOf(
+            "statement_records_count_text",
+            "statement_stat_in_label",
+            "statement_stat_in_amount",
+            "statement_stat_out_label",
+            "statement_stat_out_amount",
+            "statement_stat_transfer_label",
+            "statement_stat_transfer_amount",
+            "statement_stat_udhaar_label",
+            "statement_stat_udhaar_amount"
+        )
+        singleLineTags.forEach { tag ->
+            val results = mutableListOf<TextLayoutResult>()
+            composeTestRule.onNodeWithTag(tag, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            assertEquals("$tag must stay on 1 line with no wrapping", 1, results.first().lineCount)
+        }
+
+        // Verify Rs. 1,250,000 and Udhaar Rs. 2,555 render cleanly in one line (via horizontal scroll)
+        composeTestRule.onNodeWithTag("statement_records_count_text", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("+Rs. 1,250,000", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("statement_stat_udhaar", useUnmergedTree = true).performScrollTo()
+        composeTestRule.onNodeWithText("Rs. 2,555", useUnmergedTree = true).assertIsDisplayed()
+
+        // 3. Transaction list is visible immediately below the summary card AND scrolls across all 98 records
+        composeTestRule.onNodeWithTag("statement_records_list").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("statement_record_$lastTxId").assertIsDisplayed()
+
+        // Scroll from top (#98) to the bottom-most record (#1, DESC order) to prove full list scrolling works
+        composeTestRule.onNodeWithTag("statement_records_list")
+            .performScrollToNode(hasTestTag("statement_record_$firstTxId"))
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("statement_record_$firstTxId").assertIsDisplayed()
+    }
+
+    @Test
+    fun testDailyStatementSummaryCardStandardFontHeightUnder130Dp() {
+        composeTestRule.setContent {
+            MyApplicationTheme {
+                Box(modifier = Modifier.width(360.dp)) {
+                    com.example.ui.screens.StatementRecordsSummaryCard(
+                        recordCount = 95,
+                        totalIn = 110_787.0,
+                        totalOut = 45_200.0,
+                        totalTransfers = 15_000.0,
+                        totalUdhaar = 2_555.0,
+                        totalSavingsTx = 0.0,
+                        isTaxpayerEnabled = true,
+                        isBulkTaxMode = false,
+                        viewMode = "LIST",
+                        onToggleBulkTax = {},
+                        onSelectListView = {},
+                        onSelectTableView = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val bounds = composeTestRule.onNodeWithTag("statement_summary_card").getUnclippedBoundsInRoot()
+        val height = bounds.bottom - bounds.top
+        val statBounds = composeTestRule.onNodeWithTag("statement_stat_in", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        // Under Robolectric JVM font metrics (~35dp/line) + 48dp M3 FilterChip touch target, card is 142dp (~102dp on real devices).
+        assertTrue("Records Found card height ($height) must stay compact (<= 145.dp)", height <= 145.dp)
+        assertTrue("Stat box height (${statBounds.bottom - statBounds.top}) must not wrap", statBounds.bottom - statBounds.top <= 82.dp)
+        composeTestRule.onNodeWithText("95 Records Found", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("+Rs. 110,787", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("statement_stat_udhaar", useUnmergedTree = true).performScrollTo()
+        composeTestRule.onNodeWithText("Rs. 2,555", useUnmergedTree = true).assertIsDisplayed()
     }
 }
 

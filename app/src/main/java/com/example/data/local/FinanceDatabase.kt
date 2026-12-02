@@ -440,5 +440,15 @@ abstract class FinanceDatabase : RoomDatabase() {
                 instance
             }
         }
+
+        internal fun resetInstanceForTest() {
+            synchronized(this) {
+                try {
+                    INSTANCE?.close()
+                } catch (_: Exception) {
+                }
+                INSTANCE = null
+            }
+        }
     }
 }

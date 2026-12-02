@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,7 +19,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,8 +71,8 @@ fun DailyStatementScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Search & Export Bar
         Row(
@@ -126,235 +130,43 @@ fun DailyStatementScreen(
             }
         }
 
-        // Account Filter Chips
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            item {
-                FilterChip(
-                    selected = selectedAccount == null,
-                    onClick = { viewModel.selectedAccountFilter.value = null },
-                    label = { Text("All Accounts") }
-                )
-            }
-            items(accounts) { acc ->
-                FilterChip(
-                    selected = selectedAccount.equals(acc.name, ignoreCase = true),
-                    onClick = {
-                        viewModel.selectedAccountFilter.value =
-                            if (selectedAccount.equals(acc.name, ignoreCase = true)) null else acc.name
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = accountTypeIcon(acc),
-                            contentDescription = accountTypeLabel(acc.accountType),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text(acc.name) }
-                )
-            }
-        }
-
-        // Transaction Type Filter Chips
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            val typeList = listOf(
-                null to "All Types",
-                "INCOME" to "Income",
-                "EXPENSE" to "Expenses",
-                "TRANSFER" to "Transfers",
-                "PETROL" to "Petrol",
-                "EXTRA_EXPENSE" to "Extra Expenses",
-                "UDHAAR" to "Udhaar",
-                "SAVINGS" to "Savings"
-            )
-            items(typeList) { (typeKey, typeLabel) ->
-                FilterChip(
-                    selected = selectedType == typeKey,
-                    onClick = { viewModel.selectedTypeFilter.value = typeKey },
-                    label = { Text(typeLabel) }
-                )
-            }
-        }
-
-        // Summary Bar with Income, Expense & Transfers
         val totalIn = filteredTransactions.filter { it.type == "INCOME" }.sumOf { it.amount }
         val totalOut = filteredTransactions.filter { it.type in listOf("EXPENSE", "PETROL", "EXTRA_EXPENSE") }.sumOf { it.amount }
         val totalTransfers = filteredTransactions.filter { it.type == "TRANSFER" }.sumOf { it.amount }
         val totalUdhaar = filteredTransactions.filter { it.type == "UDHAAR" }.sumOf { it.amount }
         val totalSavingsTx = filteredTransactions.filter { it.type == "SAVINGS" }.sumOf { it.amount }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${filteredTransactions.size} Records Found",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    // View Mode & Bulk Tax Switcher
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.horizontalScroll(rememberScrollState())
-                    ) {
-                        if (userProfile?.isTaxpayerEnabled == true) {
-                            FilterChip(
-                                selected = isBulkTaxMode,
-                                onClick = {
-                                    isBulkTaxMode = !isBulkTaxMode
-                                    if (!isBulkTaxMode) selectedTxIds = emptySet()
-                                    else viewMode = "LIST"
-                                },
-                                label = { Text("Tax Mark", fontSize = 11.sp) },
-                                leadingIcon = { Icon(Icons.Default.AssuredWorkload, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                                modifier = Modifier.testTag("statement_bulk_tax_button")
-                            )
-                        }
-                        FilterChip(
-                            selected = viewMode == "LIST",
-                            onClick = { viewMode = "LIST" },
-                            label = { Text("List View", fontSize = 11.sp) },
-                            leadingIcon = { Icon(Icons.Default.ViewList, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                        )
-                        FilterChip(
-                            selected = viewMode == "TABLE",
-                            onClick = {
-                                viewMode = "TABLE"
-                                isBulkTaxMode = false
-                            },
-                            label = { Text("Excel Sheet", fontSize = 11.sp) },
-                            leadingIcon = { Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(14.dp)) }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "In: +${DateUtils.formatCurrency(totalIn)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = FinanceIncomeGreen,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Out: -${DateUtils.formatCurrency(totalOut)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = FinanceExpenseRed,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (totalTransfers > 0) {
-                        Text(
-                            text = "Transfer: ${DateUtils.formatCurrency(totalTransfers)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FinanceTransferBlue,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    if (totalUdhaar > 0) {
-                        Text(
-                            text = "Udhaar: ${DateUtils.formatCurrency(totalUdhaar)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF7C3AED),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    if (totalSavingsTx > 0) {
-                        Text(
-                            text = "Savings: ${DateUtils.formatCurrency(totalSavingsTx)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = FinanceSavingsTeal,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-
-        // Bulk Tax Selection Action Bar
-        if (isBulkTaxMode && viewMode == "LIST") {
-            val taggableIds = filteredTransactions
-                .filter { it.type in listOf("INCOME", "EXPENSE", "PETROL", "EXTRA_EXPENSE") }
-                .map { it.id }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "${selectedTxIds.size} selected",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TextButton(
-                            onClick = {
-                                selectedTxIds = if (selectedTxIds.size == taggableIds.size) emptySet() else taggableIds.toSet()
-                            },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(if (selectedTxIds.size == taggableIds.size && taggableIds.isNotEmpty()) "Clear" else "Select All", fontSize = 11.sp)
-                        }
-                        if (selectedTxIds.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = {
-                                    viewModel.bulkTagTransactionsForTax(
-                                        ids = selectedTxIds.toList(),
-                                        isTaxRelated = false,
-                                        taxSectionType = "",
-                                        taxCategory = "",
-                                        taxYearId = ""
-                                    ) {
-                                        Toast.makeText(context, "Removed Tax tag from ${selectedTxIds.size} item(s)", Toast.LENGTH_SHORT).show()
-                                        selectedTxIds = emptySet()
-                                        isBulkTaxMode = false
-                                    }
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.testTag("bulk_tax_untag_button")
-                            ) {
-                                Text("Untag", fontSize = 11.sp)
-                            }
-                            Button(
-                                onClick = { showBulkTaxDialog = true },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                modifier = Modifier.testTag("bulk_tax_apply_button")
-                            ) {
-                                Text("Tag Tax", fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Content Area: List View or Excel Table View
         if (viewMode == "TABLE") {
+            StatementAccountFilterRow(
+                accounts = accounts,
+                selectedAccount = selectedAccount,
+                onSelectAccount = { viewModel.selectedAccountFilter.value = it }
+            )
+            StatementTypeFilterRow(
+                selectedType = selectedType,
+                onSelectType = { viewModel.selectedTypeFilter.value = it }
+            )
+            StatementRecordsSummaryCard(
+                recordCount = filteredTransactions.size,
+                totalIn = totalIn,
+                totalOut = totalOut,
+                totalTransfers = totalTransfers,
+                totalUdhaar = totalUdhaar,
+                totalSavingsTx = totalSavingsTx,
+                isTaxpayerEnabled = userProfile?.isTaxpayerEnabled == true,
+                isBulkTaxMode = isBulkTaxMode,
+                viewMode = viewMode,
+                onToggleBulkTax = {
+                    isBulkTaxMode = !isBulkTaxMode
+                    if (!isBulkTaxMode) selectedTxIds = emptySet()
+                    else viewMode = "LIST"
+                },
+                onSelectListView = { viewMode = "LIST" },
+                onSelectTableView = {
+                    viewMode = "TABLE"
+                    isBulkTaxMode = false
+                }
+            )
             DailyStatementTableView(
                 transactions = filteredTransactions,
                 onEdit = onEditTransaction,
@@ -362,25 +174,135 @@ fun DailyStatementScreen(
                 modifier = Modifier.weight(1f)
             )
         } else {
-            // "Records Found" Card List View
-            if (filteredTransactions.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No records match your criteria",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            // Scrollable List View: filter chips & compact summary header scroll smoothly with the records
+            // so the list stays visible and scrollable on small screens and large font sizes.
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .testTag("statement_records_list"),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 96.dp)
+            ) {
+                item(key = "header_account_filters") {
+                    StatementAccountFilterRow(
+                        accounts = accounts,
+                        selectedAccount = selectedAccount,
+                        onSelectAccount = { viewModel.selectedAccountFilter.value = it }
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+
+                item(key = "header_type_filters") {
+                    StatementTypeFilterRow(
+                        selectedType = selectedType,
+                        onSelectType = { viewModel.selectedTypeFilter.value = it }
+                    )
+                }
+
+                item(key = "header_summary_card") {
+                    StatementRecordsSummaryCard(
+                        recordCount = filteredTransactions.size,
+                        totalIn = totalIn,
+                        totalOut = totalOut,
+                        totalTransfers = totalTransfers,
+                        totalUdhaar = totalUdhaar,
+                        totalSavingsTx = totalSavingsTx,
+                        isTaxpayerEnabled = userProfile?.isTaxpayerEnabled == true,
+                        isBulkTaxMode = isBulkTaxMode,
+                        viewMode = viewMode,
+                        onToggleBulkTax = {
+                            isBulkTaxMode = !isBulkTaxMode
+                            if (!isBulkTaxMode) selectedTxIds = emptySet()
+                            else viewMode = "LIST"
+                        },
+                        onSelectListView = { viewMode = "LIST" },
+                        onSelectTableView = {
+                            viewMode = "TABLE"
+                            isBulkTaxMode = false
+                        }
+                    )
+                }
+
+                if (isBulkTaxMode) {
+                    item(key = "header_bulk_tax_bar") {
+                        val taggableIds = filteredTransactions
+                            .filter { it.type in listOf("INCOME", "EXPENSE", "PETROL", "EXTRA_EXPENSE") }
+                            .map { it.id }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${selectedTxIds.size} selected",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    TextButton(
+                                        onClick = {
+                                            selectedTxIds = if (selectedTxIds.size == taggableIds.size) emptySet() else taggableIds.toSet()
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(if (selectedTxIds.size == taggableIds.size && taggableIds.isNotEmpty()) "Clear" else "Select All", fontSize = 11.sp)
+                                    }
+                                    if (selectedTxIds.isNotEmpty()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                viewModel.bulkTagTransactionsForTax(
+                                                    ids = selectedTxIds.toList(),
+                                                    isTaxRelated = false,
+                                                    taxSectionType = "",
+                                                    taxCategory = "",
+                                                    taxYearId = ""
+                                                ) {
+                                                    Toast.makeText(context, "Removed Tax tag from ${selectedTxIds.size} item(s)", Toast.LENGTH_SHORT).show()
+                                                    selectedTxIds = emptySet()
+                                                    isBulkTaxMode = false
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            modifier = Modifier.testTag("bulk_tax_untag_button")
+                                        ) {
+                                            Text("Untag", fontSize = 11.sp)
+                                        }
+                                        Button(
+                                            onClick = { showBulkTaxDialog = true },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                            modifier = Modifier.testTag("bulk_tax_apply_button")
+                                        ) {
+                                            Text("Tag Tax", fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (filteredTransactions.isEmpty()) {
+                    item(key = "empty_state") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No records match your criteria",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
                     items(filteredTransactions, key = { it.id }) { tx ->
                         val canSelectForTax = tx.type in listOf("INCOME", "EXPENSE", "PETROL", "EXTRA_EXPENSE")
                         StatementRecordCard(
@@ -520,6 +442,274 @@ fun DailyStatementScreen(
 }
 
 @Composable
+private fun StatementAccountFilterRow(
+    accounts: List<AccountEntity>,
+    selectedAccount: String?,
+    onSelectAccount: (String?) -> Unit
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        item {
+            FilterChip(
+                selected = selectedAccount == null,
+                onClick = { onSelectAccount(null) },
+                label = { Text("All Accounts", maxLines = 1, softWrap = false) }
+            )
+        }
+        items(accounts) { acc ->
+            FilterChip(
+                selected = selectedAccount.equals(acc.name, ignoreCase = true),
+                onClick = {
+                    onSelectAccount(
+                        if (selectedAccount.equals(acc.name, ignoreCase = true)) null else acc.name
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = accountTypeIcon(acc),
+                        contentDescription = accountTypeLabel(acc.accountType),
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                label = { Text(acc.name, maxLines = 1, softWrap = false) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatementTypeFilterRow(
+    selectedType: String?,
+    onSelectType: (String?) -> Unit
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        val typeList = listOf(
+            null to "All Types",
+            "INCOME" to "Income",
+            "EXPENSE" to "Expenses",
+            "TRANSFER" to "Transfers",
+            "PETROL" to "Petrol",
+            "EXTRA_EXPENSE" to "Extra Expenses",
+            "UDHAAR" to "Udhaar",
+            "SAVINGS" to "Savings"
+        )
+        items(typeList) { (typeKey, typeLabel) ->
+            FilterChip(
+                selected = selectedType == typeKey,
+                onClick = { onSelectType(typeKey) },
+                label = { Text(typeLabel, maxLines = 1, softWrap = false) }
+            )
+        }
+    }
+}
+
+@Composable
+fun StatementRecordsSummaryCard(
+    recordCount: Int,
+    totalIn: Double,
+    totalOut: Double,
+    totalTransfers: Double,
+    totalUdhaar: Double,
+    totalSavingsTx: Double = 0.0,
+    isTaxpayerEnabled: Boolean,
+    isBulkTaxMode: Boolean,
+    viewMode: String,
+    onToggleBulkTax: () -> Unit,
+    onSelectListView: () -> Unit,
+    onSelectTableView: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("statement_summary_card"),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$recordCount Records Found",
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .testTag("statement_records_count_text")
+                )
+
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    val chipTextStyle = TextStyle(
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        if (isTaxpayerEnabled) {
+                            FilterChip(
+                                selected = isBulkTaxMode,
+                                onClick = onToggleBulkTax,
+                                label = { Text("Tax Mark", style = chipTextStyle, maxLines = 1, softWrap = false) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.AssuredWorkload,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                },
+                                modifier = Modifier.testTag("statement_bulk_tax_button")
+                            )
+                        }
+                        FilterChip(
+                            selected = viewMode == "LIST",
+                            onClick = onSelectListView,
+                            label = { Text("List View", style = chipTextStyle, maxLines = 1, softWrap = false) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ViewList,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            modifier = Modifier.testTag("statement_list_view_button")
+                        )
+                        FilterChip(
+                            selected = viewMode == "TABLE",
+                            onClick = onSelectTableView,
+                            label = { Text("Excel Sheet", style = chipTextStyle, maxLines = 1, softWrap = false) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.TableChart,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            modifier = Modifier.testTag("statement_table_view_button")
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .testTag("statement_stats_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatementStatBox(
+                    label = "In",
+                    amountText = "+${DateUtils.formatCurrency(totalIn)}",
+                    accentColor = FinanceIncomeGreen,
+                    testTag = "statement_stat_in"
+                )
+                StatementStatBox(
+                    label = "Out",
+                    amountText = "-${DateUtils.formatCurrency(totalOut)}",
+                    accentColor = FinanceExpenseRed,
+                    testTag = "statement_stat_out"
+                )
+                StatementStatBox(
+                    label = "Transfer",
+                    amountText = DateUtils.formatCurrency(totalTransfers),
+                    accentColor = FinanceTransferBlue,
+                    testTag = "statement_stat_transfer"
+                )
+                StatementStatBox(
+                    label = "Udhaar",
+                    amountText = DateUtils.formatCurrency(totalUdhaar),
+                    accentColor = Color(0xFF7C3AED),
+                    testTag = "statement_stat_udhaar"
+                )
+                if (totalSavingsTx > 0) {
+                    StatementStatBox(
+                        label = "Savings",
+                        amountText = DateUtils.formatCurrency(totalSavingsTx),
+                        accentColor = FinanceSavingsTeal,
+                        testTag = "statement_stat_savings"
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatementStatBox(
+    label: String,
+    amountText: String,
+    accentColor: Color,
+    testTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = accentColor.copy(alpha = 0.12f),
+        modifier = Modifier
+            .widthIn(min = 84.dp)
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            Text(
+                text = label,
+                style = TextStyle(
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = accentColor.copy(alpha = 0.9f),
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.testTag("${testTag}_label")
+            )
+            Text(
+                text = amountText,
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.testTag("${testTag}_amount")
+            )
+        }
+    }
+}
+
+@Composable
 private fun StatementRecordCard(
     tx: TransactionEntity,
     accounts: List<AccountEntity>,
@@ -571,6 +761,7 @@ private fun StatementRecordCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .testTag("statement_record_${tx.id}")
             .clickable {
                 if (isBulkSelectMode) onToggleSelect() else onEdit()
             },
@@ -684,13 +875,17 @@ private fun StatementRecordCard(
                     text = "$prefix${DateUtils.formatCurrency(tx.amount)}",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = amtColor
+                    color = amtColor,
+                    maxLines = 1,
+                    softWrap = false
                 )
 
                 Text(
                     text = "Bal: ${DateUtils.formatCurrency(tx.totalAccountBalance)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
